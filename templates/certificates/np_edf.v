@@ -35,7 +35,7 @@ Section TaskSetDeclaration.
       all: rewrite /max_arrivals /MaxArrivals /concrete_max_arrivals.
       all: by clear; rewrite [_ == _]refines_eq; vm_compute. }
     { repeat (move: IN; rewrite in_cons => /orP [/eqP -> | IN]); last by done.
-      all: rewrite /max_arrivals /MaxArrivals /concrete_max_arrivals /task_arrival.
+      all: rewrite /max_arrivals /MaxArrivals /concrete_max_arrivals /concrete_task_arrival.
       have TR1 := leq_steps_is_transitive.
       all: apply extrapolated_arrival_curve_is_monotone;
         [ by apply/eqP/eqP; clear; rewrite [_ == _]refines_eq; vm_compute
