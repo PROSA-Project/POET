@@ -69,7 +69,7 @@ Section Certificate.
     rewrite /tsk; apply /eqP.
     by clear; rewrite [_ == _]refines_eq; vm_compute.
   Qed.
-  
+
   Variable arr_seq : arrival_sequence Job.
   Hypothesis H_arr_seq_is_a_set : arrival_sequence_uniq arr_seq.
   Hypothesis H_all_jobs_from_taskset : all_jobs_from_taskset arr_seq (map taskT_to_task ts).

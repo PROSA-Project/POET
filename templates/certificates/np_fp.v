@@ -145,7 +145,7 @@ Section Certificate.
     - by symmetry; apply L_fixed_point.
     - by apply R_is_maximum.
   Qed.
-  
+
   $DEADLINE_IS_RESPECTED_START$
   Corollary deadline_is_respected:
     task_response_time_bound arr_seq sched (taskT_to_task tsk) R /\ R <= task_deadline (taskT_to_task tsk).
@@ -197,4 +197,3 @@ Print Assumptions deadline_is_respected.
 $DEADLINE_IS_RESPECTED_PRINT_END$ $TARDINESS_IS_BOUNDED_PRINT_START$
 Print Assumptions tardiness_is_bounded.
 $TARDINESS_IS_BOUNDED_PRINT_END$
-

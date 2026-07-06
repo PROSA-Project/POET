@@ -88,7 +88,7 @@ Section Certificate.
   #[local] Existing Instance fully_preemptive_job_model.
   #[local] Existing Instance EDF.
 
-  Definition tsk := $TASK_UNDER_ANALYSIS$.  
+  Definition tsk := $TASK_UNDER_ANALYSIS$.
   Definition R := $RESPONSE_TIME_BOUND$.
   $TARDINESS_BOUND_DECLARATION$
 
@@ -170,6 +170,7 @@ Section Certificate.
     - apply uni_schedule_work_conserving.
       + by done.
       + by apply basic_readiness_nonclairvoyance.
+    - by done.
     - by apply respects_policy_at_preemption_point_edf_fp.
     - by clear; rewrite [_ < _]refines_eq; vm_compute.
     - by symmetry; apply L_fixed_point.

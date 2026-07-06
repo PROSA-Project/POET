@@ -23,7 +23,7 @@ Section TaskSetDeclaration.
   (** The above-declared tasks form the task set under analysis, which we denote
       [ts] in the following. *)
   Definition ts := $TASK_SET_LIST$.
-  
+
   Definition L := $MAX_BUSY_INTERVAL$.
 
   Lemma arrival_curve_is_valid :
@@ -176,6 +176,7 @@ Section Certificate.
     - apply uni_schedule_work_conserving.
       + by done.
       + by apply basic_readiness_nonclairvoyance.
+    - by done.
     - by apply respects_policy_at_preemption_point_edf_np.
     - by clear; rewrite [_ < _]refines_eq; vm_compute.
     - by symmetry; apply L_fixed_point.
