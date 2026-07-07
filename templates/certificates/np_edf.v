@@ -4,7 +4,6 @@ Require Export prosa.implementation.facts.job_constructor.
 Require Export prosa.implementation.refinements.EDF.refinements.
 Require Export prosa.implementation.refinements.EDF.nonpreemptive_sched.
 Require Export prosa.results.rta.ideal.edf.fully_nonpreemptive.
-Require Export prosa.model.readiness.sequential.
 From Stdlib Require Export NArith.
 
 (** Recent versions of PROSA enable strict bullet checking, but
@@ -207,10 +206,6 @@ End Certificate.
 Section AssumptionLessExample.
 
     Definition arr_seq_AL := concrete_arrival_sequence generate_jobs_at (map taskT_to_task ts).
-
-    Instance sequential_ready_instance_AL : JobReady Job (ideal.processor_state Job) :=
-      sequential_ready_instance arr_seq_AL.
-
     Definition sched_AL := sched arr_seq_AL.
 
     Theorem uniprocessor_response_time_bound_fully_nonpreemptive_edf_inst_AL:
