@@ -162,6 +162,7 @@ Section Certificate.
     - by done.
     - by done.
     - by done.
+    - by done.
     - by apply arrival_curve_is_valid.
     - by done.
     - by apply task_in_ts.

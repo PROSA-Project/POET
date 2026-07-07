@@ -136,10 +136,12 @@ Section Certificate.
     - by done.
     - by rewrite !in_cons /tsk; repeat(apply/orP; find_refl).
     - by done.
+    - by done.
     - by apply sched_nonpreemptive.
     - by apply NFPA_is_reflexive.
     - by apply NFPA_is_transitive.
-    - by apply uni_schedule_work_conserving.
+    - apply: uni_schedule_work_conserving => //.
+      exact: sequential_readiness_nonclairvoyance.
     - by apply respects_policy_at_preemption_point_np.
     - by clear; rewrite [_ < _]refines_eq; vm_compute.
     - by symmetry; apply L_fixed_point.

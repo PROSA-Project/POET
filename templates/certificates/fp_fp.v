@@ -4,6 +4,7 @@ Require Export prosa.implementation.refinements.FP.refinements.
 Require Export prosa.implementation.facts.job_constructor.
 Require Export prosa.results.rta.ideal.fp.fully_preemptive.
 Require Export prosa.implementation.refinements.FP.preemptive_sched.
+Require Export prosa.implementation.readiness.sequential.
 From Stdlib Require Export NArith.
 
 (** Recent versions of PROSA enable strict bullet checking, but
@@ -135,9 +136,11 @@ Section Certificate.
     - by done.
     - by rewrite !in_cons /tsk; repeat(apply/orP; find_refl).
     - by done.
+    - by done.
     - by apply NFPA_is_reflexive.
     - by apply NFPA_is_transitive.
-    - by apply uni_schedule_work_conserving.
+    - apply: uni_schedule_work_conserving => //.
+      exact: sequential_readiness_nonclairvoyance.
     - by apply respects_policy_at_preemption_point.
     - by clear; rewrite [_ < _]refines_eq; vm_compute.
     - by symmetry; apply L_fixed_point.
