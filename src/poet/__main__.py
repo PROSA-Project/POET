@@ -43,6 +43,7 @@ class POETArgs(argparse.Namespace):
     verify_only_id: int | None = None
     output_path: str | None = None
     prosa_path: str | None = None
+    generate_project_file: bool = False
     clean_output_folder: bool = False
     delete_certificates: bool = False
     save_stats: bool = False
@@ -86,6 +87,13 @@ def run_poet() -> None:
         certificates_path,
         opts,
     )
+    if opts.generate_project_file:
+        # The declaration file must be compiled before the task proofs.
+        v_file_names: list[str] = []
+        if not opts.repeat_declaration:
+            v_file_names.append(f"{templates.TASK_SET_DECLARATION_FILE_NAME}.v")
+        v_file_names += [task.name() + ".v" for task in problem_instance.task_set]
+        generate_project_file(certificates_path, opts.prosa_path, v_file_names)
 
     _ = stopwatch.pause_timer("total_poet_time")
 
@@ -226,6 +234,28 @@ def prepare_certificates_folder(certificates_path: str, opts: POETArgs) -> None:
         clean_certificates_folder(certificates_path)
     if not os.path.exists(certificates_path):
         os.makedirs(certificates_path)
+
+
+def generate_project_file(
+    output_path: str,
+    prosa_path: str | None,
+    v_file_names: list[str],
+) -> None:
+    """Generate a _CoqProject file in the output folder.
+
+    Lists all generated .v files so the whole folder can be easily compiled after running
+    `coq_makefile -f _CoqProject -o Makefile`.
+    """
+    lines = [
+        '-arg "-w -notation-overriden,-parsing,-projection-no-head-constant,-ambiguous-paths"',
+        "",
+    ]
+    if prosa_path is not None:
+        lines += [f"-R {prosa_path} prosa", ""]
+    lines += [f"./{name}" for name in v_file_names]
+
+    with open(os.path.join(output_path, "_CoqProject"), "w") as f:
+        _ = f.write("\n".join(lines) + "\n")
 
 
 def generate_certificates(
@@ -419,6 +449,15 @@ def parse_args() -> POETArgs:
         default=None,
         action="store",
         help="Prosa root folder (when using a development version).",
+    )
+
+    _ = parser.add_argument(
+        "-P",
+        "--project",
+        dest="generate_project_file",
+        default=False,
+        action="store_true",
+        help="Generate a _CoqProject file, for use with `coq_makefile -f _CoqProject -o Makefile`.",
     )
 
     _ = parser.add_argument(
