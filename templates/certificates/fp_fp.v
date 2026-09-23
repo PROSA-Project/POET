@@ -139,8 +139,7 @@ Section Certificate.
     - by done.
     - by apply NFPA_is_reflexive.
     - by apply NFPA_is_transitive.
-    - apply: uni_schedule_work_conserving => //.
-      exact: sequential_readiness_nonclairvoyance.
+    - by apply: uni_schedule_work_conserving.
     - by apply respects_policy_at_preemption_point.
     - by clear; rewrite [_ < _]refines_eq; vm_compute.
     - by symmetry; apply L_fixed_point.
