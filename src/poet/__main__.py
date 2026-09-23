@@ -504,7 +504,12 @@ def parse_args() -> POETArgs:
         help="Only generate but do not actually check the certificates.",
     )
 
-    return parser.parse_args(namespace=POETArgs())
+    args = parser.parse_args(namespace=POETArgs())
+
+    if args.prosa_path is not None:
+        args.prosa_path = os.path.abspath(args.prosa_path)
+
+    return args
 
 
 def ensure(condition: bool, error_message: str) -> None:
