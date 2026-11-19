@@ -125,7 +125,6 @@ Section Certificate.
   Theorem uniprocessor_response_time_bound_fully_preemptive_fp_inst:
     task_response_time_bound arr_seq sched (taskT_to_task tsk) R.
   Proof.
-    move: (sched_valid arr_seq) => [ARR READY].
     specialize (sequential_readiness_nonclairvoyance arr_seq) => NON_CL.
     eapply uniprocessor_response_time_bound_fully_preemptive_fp
       with (ts := (map taskT_to_task ts)) (L := L).
@@ -136,7 +135,8 @@ Section Certificate.
     - by done.
     - by rewrite !in_cons /tsk; repeat(apply/orP; find_refl).
     - by done.
-    - by done.
+    - exact: (sched_valid arr_seq).
+    - exact: (sched_respects_job_readiness arr_seq).
     - by apply NFPA_is_reflexive.
     - by apply NFPA_is_transitive.
     - by apply: uni_schedule_work_conserving.

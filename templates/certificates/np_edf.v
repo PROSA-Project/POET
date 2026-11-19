@@ -160,7 +160,6 @@ Section Certificate.
   Theorem uniprocessor_response_time_bound_fully_nonpreemptive_edf_inst:
     task_response_time_bound arr_seq sched (taskT_to_task tsk)  R.
   Proof.
-    move: (sched_valid arr_seq) => [ARR READY].
     unfold nonpreemptive_sched.sched, sched in *.
     eapply uniprocessor_response_time_bound_fully_nonpreemptive_edf
       with (ts := map taskT_to_task ts) (L := L).
@@ -171,7 +170,8 @@ Section Certificate.
     - by apply arrival_curve_is_valid.
     - by done.
     - by apply task_in_ts.
-    - by done.
+    - exact: (sched_valid arr_seq).
+    - exact: (sched_respects_job_readiness arr_seq).
     - by apply sched_nonpreemptive.
     - apply uni_schedule_work_conserving.
       + by done.
