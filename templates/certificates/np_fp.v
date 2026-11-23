@@ -187,7 +187,7 @@ Section AssumptionLessExample.
     - by apply concrete_valid_job_cost, job_generation_valid_jobs.
     - apply concrete_is_arrival_curve; first by done.
       + by apply arrival_curve_is_valid.
-      + by apply job_generation_valid_number.
+      + by move=> task n t _; apply: job_generation_valid_number.
       + by apply job_generation_valid_jobs.
   Qed.
 
