@@ -164,11 +164,7 @@ Section Certificate.
     eapply uniprocessor_response_time_bound_fully_nonpreemptive_edf
       with (ts := map taskT_to_task ts) (L := L).
     - by done.
-    - by done.
-    - by done.
-    - by done.
-    - by apply arrival_curve_is_valid.
-    - by done.
+    - by repeat first [ assumption | exact arrival_curve_is_valid | split ].
     - by apply task_in_ts.
     - exact: (sched_valid arr_seq).
     - exact: (sched_respects_job_readiness arr_seq).

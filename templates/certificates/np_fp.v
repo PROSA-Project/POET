@@ -128,11 +128,7 @@ Section Certificate.
     specialize (sequential_readiness_nonclairvoyance arr_seq) => NON_CL.
     eapply uniprocessor_response_time_bound_fully_nonpreemptive_fp
       with (ts := (map taskT_to_task ts)) (L := L).
-    - by done.
-    - by done.
-    - by done.
-    - by apply arrival_curve_is_valid.
-    - by done.
+    - by repeat first [ assumption | exact arrival_curve_is_valid | split ].
     - by rewrite !in_cons /tsk; repeat(apply/orP; find_refl).
     - by done.
     - exact: (sched_valid arr_seq).
