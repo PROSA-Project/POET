@@ -122,25 +122,39 @@ Section Certificate.
   | _ => right
   end.
 
+  Lemma sched_respects_preemption_model :
+    limited_preemptive.schedule_respects_preemption_model arr_seq sched.
+  Proof.
+    have VALID : valid_preemption_model arr_seq sched.
+    { apply: valid_fully_nonpreemptive_model.
+      - by apply: unit_service_model_implies_unit_service_schedule; apply: ideal_proc_model_provides_unit_service.
+      - exact: sched_nonpreemptive.
+      - by apply: valid_schedule_of_arrivals_implies_completed_jobs_dont_execute; exact: sched_valid. }
+    move=> j t ARR.
+    by move: (VALID j ARR) => [_ [_ [RUN _]]]; apply: RUN.
+  Qed.
+
   Theorem uniprocessor_response_time_bound_fully_nonpreemptive_fp_inst:
     task_response_time_bound arr_seq sched (taskT_to_task tsk) R.
   Proof.
-    specialize (sequential_readiness_nonclairvoyance arr_seq) => NON_CL.
     eapply uniprocessor_response_time_bound_fully_nonpreemptive_fp
-      with (ts := (map taskT_to_task ts)) (L := L).
+      with (ts := map taskT_to_task ts) (L := L).
     - by repeat first [ assumption | exact arrival_curve_is_valid | split ].
+    - exact: sequential_readiness_spec.
+    - exact: NFPA_is_reflexive.
+    - exact: NFPA_is_transitive.
+    - split; first by apply: valid_schedule_of_arrivals_jobs_come_from_arrival_sequence; exact: sched_valid.
+      split; first exact: (sched_respects_job_readiness arr_seq).
+      split; first by apply: uni_schedule_work_conserving => //; exact: sequential_readiness_nonclairvoyance.
+      split; first exact: sched_respects_preemption_model.
+      by apply: respects_policy_at_preemption_point_np.
+    - exact: sched_nonpreemptive.
     - by rewrite !in_cons /tsk; repeat(apply/orP; find_refl).
-    - by done.
-    - exact: (sched_valid arr_seq).
-    - exact: (sched_respects_job_readiness arr_seq).
-    - exact: (sched_nonpreemptive arr_seq).
-    - by apply NFPA_is_reflexive.
-    - by apply NFPA_is_transitive.
-    - by apply: uni_schedule_work_conserving.
-    - by apply respects_policy_at_preemption_point_np.
-    - by clear; rewrite [_ < _]refines_eq; vm_compute.
-    - by symmetry; apply L_fixed_point.
-    - by apply R_is_maximum.
+    - split; first by clear; rewrite [_ < _]refines_eq; vm_compute.
+      exact: eq_leq L_fixed_point.
+    - move=> A /R_is_maximum [F [WORK RESP]].
+      exists (A + F); split; first exact: WORK.
+      by rewrite -addnA leq_add2l.
   Qed.
 
   $DEADLINE_IS_RESPECTED_START$

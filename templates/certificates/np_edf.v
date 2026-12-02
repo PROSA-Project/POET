@@ -157,26 +157,38 @@ Section Certificate.
     - by clear; rewrite [_ == _]refines_eq; vm_compute.
   Qed.
 
-  Theorem uniprocessor_response_time_bound_fully_nonpreemptive_edf_inst:
-    task_response_time_bound arr_seq sched (taskT_to_task tsk)  R.
+  Lemma sched_respects_preemption_model :
+    limited_preemptive.schedule_respects_preemption_model arr_seq sched.
   Proof.
-    unfold nonpreemptive_sched.sched, sched in *.
+    have VALID : valid_preemption_model arr_seq sched.
+    { apply: valid_fully_nonpreemptive_model.
+      - by apply: unit_service_model_implies_unit_service_schedule; apply: ideal_proc_model_provides_unit_service.
+      - exact: sched_nonpreemptive.
+      - by apply: valid_schedule_of_arrivals_implies_completed_jobs_dont_execute; exact: sched_valid. }
+    move=> j t ARR.
+    by move: (VALID j ARR) => [_ [_ [RUN _]]]; apply: RUN.
+  Qed.
+
+  Theorem uniprocessor_response_time_bound_fully_nonpreemptive_edf_inst:
+    task_response_time_bound arr_seq sched (taskT_to_task tsk) R.
+  Proof.
     eapply uniprocessor_response_time_bound_fully_nonpreemptive_edf
       with (ts := map taskT_to_task ts) (L := L).
-    - by done.
     - by repeat first [ assumption | exact arrival_curve_is_valid | split ].
-    - by apply task_in_ts.
-    - exact: (sched_valid arr_seq).
-    - exact: (sched_respects_job_readiness arr_seq).
-    - by apply sched_nonpreemptive.
-    - apply uni_schedule_work_conserving.
-      + by done.
-      + by apply basic_readiness_nonclairvoyance.
-    - by done.
-    - by apply respects_policy_at_preemption_point_edf_np.
-    - by clear; rewrite [_ < _]refines_eq; vm_compute.
-    - by symmetry; apply L_fixed_point.
-    - by apply R_is_maximum.
+    - exact: basic_readiness_spec.
+    - exact: EDF_is_EDF_policy.
+    - split; first by apply: valid_schedule_of_arrivals_jobs_come_from_arrival_sequence; exact: sched_valid.
+      split; first exact: (sched_respects_job_readiness arr_seq).
+      split; first by apply: uni_schedule_work_conserving => //; exact: basic_readiness_nonclairvoyance.
+      split; first exact: sched_respects_preemption_model.
+      by apply: respects_policy_at_preemption_point_edf_np.
+    - exact: sched_nonpreemptive.
+    - exact: task_in_ts.
+    - split; first by clear; rewrite [_ < _]refines_eq; vm_compute.
+      exact: eq_leq L_fixed_point.
+    - move=> A /R_is_maximum [F [WORK RESP]].
+      exists (A + F); split; first exact: WORK.
+      by rewrite -addnA leq_add2l.
   Qed.
 
   $DEADLINE_IS_RESPECTED_START$

@@ -125,21 +125,23 @@ Section Certificate.
   Theorem uniprocessor_response_time_bound_fully_preemptive_fp_inst:
     task_response_time_bound arr_seq sched (taskT_to_task tsk) R.
   Proof.
-    specialize (sequential_readiness_nonclairvoyance arr_seq) => NON_CL.
     eapply uniprocessor_response_time_bound_fully_preemptive_fp
-      with (ts := (map taskT_to_task ts)) (L := L).
+      with (ts := map taskT_to_task ts) (L := L).
     - by repeat first [ assumption | exact arrival_curve_is_valid | split ].
+    - exact: sequential_readiness_spec.
+    - exact: NFPA_is_reflexive.
+    - exact: NFPA_is_transitive.
+    - split; first by apply: valid_schedule_of_arrivals_jobs_come_from_arrival_sequence; exact: sched_valid.
+      split; first exact: (sched_respects_job_readiness arr_seq).
+      split; first by apply: uni_schedule_work_conserving => //; exact: sequential_readiness_nonclairvoyance.
+      split; first by move=> j t ARR.
+      by apply: respects_policy_at_preemption_point.
     - by rewrite !in_cons /tsk; repeat(apply/orP; find_refl).
-    - by done.
-    - exact: (sched_valid arr_seq).
-    - exact: (sched_respects_job_readiness arr_seq).
-    - by apply NFPA_is_reflexive.
-    - by apply NFPA_is_transitive.
-    - by apply: uni_schedule_work_conserving.
-    - by apply respects_policy_at_preemption_point.
-    - by clear; rewrite [_ < _]refines_eq; vm_compute.
-    - by symmetry; apply L_fixed_point.
-    - by apply R_is_maximum.
+    - split; first by clear; rewrite [_ < _]refines_eq; vm_compute.
+      exact: eq_leq L_fixed_point.
+    - move=> A /R_is_maximum [F [WORK RESP]].
+      exists (A + F); split; first exact: WORK.
+      by rewrite leq_add2l.
   Qed.
   $DEADLINE_IS_RESPECTED_START$
   Corollary deadline_is_respected:

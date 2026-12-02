@@ -156,21 +156,22 @@ Section Certificate.
   Theorem uniprocessor_response_time_bound_fully_preemptive_edf_inst:
     task_response_time_bound arr_seq sched (taskT_to_task tsk) R.
   Proof.
-    unfold preemptive_sched.sched in *.
     eapply uniprocessor_response_time_bound_fully_preemptive_edf
-      with (ts := map  taskT_to_task ts) (L := L).
-    - by done.
+      with (ts := map taskT_to_task ts) (L := L).
     - by repeat first [ assumption | exact arrival_curve_is_valid | split ].
-    - by apply task_in_ts.
-    - exact: (sched_valid arr_seq).
-    - apply uni_schedule_work_conserving.
-      + by done.
-      + by apply basic_readiness_nonclairvoyance.
-    - by done.
-    - by apply respects_policy_at_preemption_point_edf_fp.
-    - by clear; rewrite [_ < _]refines_eq; vm_compute.
-    - by symmetry; apply L_fixed_point.
-    - by apply R_is_maximum.
+    - exact: basic_readiness_spec.
+    - exact: EDF_is_EDF_policy.
+    - split; first by apply: valid_schedule_of_arrivals_jobs_come_from_arrival_sequence; exact: sched_valid.
+      split; first exact: (sched_respects_job_readiness arr_seq).
+      split; first by apply: uni_schedule_work_conserving => //; exact: basic_readiness_nonclairvoyance.
+      split; first by move=> j t ARR.
+      by apply: respects_policy_at_preemption_point_edf_fp.
+    - exact: task_in_ts.
+    - split; first by clear; rewrite [_ < _]refines_eq; vm_compute.
+      exact: eq_leq L_fixed_point.
+    - move=> A /R_is_maximum [F [WORK RESP]].
+      exists (A + F); split; first exact: WORK.
+      by rewrite leq_add2l.
   Qed.
 
   (** 7 - Proving that R bounds the fixpoint equation *)
