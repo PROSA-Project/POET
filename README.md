@@ -93,7 +93,7 @@ A typical invocation of POET looks like this:
 This has the following effects: 
 
 - POET will read the problem instance contained in `path/to/my/workload.yaml` and produces a  `certificates/` folder in the same directory. The files inside the folder are compiled using the Rocq toolchain found in the current `$PATH` (which should be installed with `opam` as described above).  
-- The `-c` flag makes POET clean the `certificates/` folder (i.e., POET deletes any old files) before generating new certificates, which is helpful when running POET repeatedly. 
+- The `-c` flag removes old certificates, build artifacts, and `_CoqProject` from the output folder before generating new certificates. Use `-c -P` to regenerate `_CoqProject` for the current workload.
 - The `-s` flag causes POET to report some simple statistics on its runtime and the generated certificates.
 
 To create the certificates in a different location, pass the `-o` flag with the target directory. For example, 

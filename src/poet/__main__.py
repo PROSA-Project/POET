@@ -19,6 +19,7 @@ from poet.utils import statistics, timing
 
 DOCKERFILE_TEMPLATE_PATH = "templates/docker_certificates/Dockerfile"
 CERTIFICATE_CHECKER_PATH = "templates/docker_certificates/check_certificates.sh"
+PROJECT_FILE_NAME = "_CoqProject"
 GENERATED_FILE_TYPES = [
     ".sh",
     ".v",
@@ -254,7 +255,7 @@ def generate_project_file(
         lines += [f"-R {prosa_path} prosa", ""]
     lines += [f"./{name}" for name in v_file_names]
 
-    with open(os.path.join(output_path, "_CoqProject"), "w") as f:
+    with open(os.path.join(output_path, PROJECT_FILE_NAME), "w") as f:
         _ = f.write("\n".join(lines) + "\n")
 
 
@@ -430,7 +431,7 @@ def parse_args() -> POETArgs:
         dest="clean_output_folder",
         default=False,
         action="store_true",
-        help="Empty the folder before generating new certificates.",
+        help="Remove old certificates, build artifacts, and _CoqProject before generation.",
     )
 
     _ = parser.add_argument(
@@ -564,10 +565,13 @@ def clean_certificates_folder(certificates_path: str, delete_all: bool = False) 
     if delete_all:
         shutil.rmtree(certificates_path)
     else:
-        for file in os.scandir(certificates_path):
-            ext = os.path.splitext(file)[1]
-            if ext in GENERATED_FILE_TYPES:
-                os.unlink(file.path)
+        with os.scandir(certificates_path) as files:
+            for file in files:
+                if file.is_dir(follow_symlinks=False):
+                    continue
+                ext = os.path.splitext(file.name)[1]
+                if file.name == PROJECT_FILE_NAME or ext in GENERATED_FILE_TYPES:
+                    os.unlink(file.path)
 
         remainining_files = len(os.listdir(certificates_path))
         if remainining_files > 0:
