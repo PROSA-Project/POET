@@ -5,7 +5,6 @@ Require Export prosa.implementation.refinements.EDF.refinements.
 Require Export prosa.implementation.definitions.task.
 Require Export prosa.results.rta.ideal.edf.fully_preemptive.
 Require Export prosa.implementation.refinements.EDF.preemptive_sched.
-Require Export prosa.implementation.refinements.EDF.preemptive_sched.
 From Stdlib Require Export NArith.
 
 (** Recent versions of PROSA enable strict bullet checking, but

@@ -3,7 +3,9 @@ name = "poet"
 version = "0.3.0"
 description = "A foundational response-time analysis (RTA) tool"
 readme = "README.md"
-requires-python = ">=3.11"
+license = "BSD-2-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
 dependencies = [
     "joblib>=1.5.2",
     "pydantic>=2.12.5",

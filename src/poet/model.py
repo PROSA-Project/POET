@@ -2,8 +2,9 @@ from __future__ import annotations
 
 # pyright: reportIncompatibleVariableOverride=false
 from enum import StrEnum
+from itertools import pairwise
 from pathlib import Path
-from typing import Self, override
+from typing import Self, cast, override
 
 import yaml
 from pydantic import (
@@ -27,7 +28,7 @@ class ArrivalCurve(InputModel):
     @model_validator(mode="after")
     def _validate_steps(self) -> Self:
         def strictly_monotonic(values: list[int]) -> bool:
-            return all(a < b for a, b in zip(values, values[1:]))
+            return all(a < b for a, b in pairwise(values))
 
         if not strictly_monotonic([s[0] for s in self.steps]):
             raise ValueError("arrival-curve steps must be strictly monotonic")
@@ -169,19 +170,13 @@ class Problem(InputModel):
 
     @model_validator(mode="after")
     def _validate_problem_model(self) -> Problem:
-        if not len(set((t.id for t in self.task_set))) == len(self.task_set):
+        if len({t.id for t in self.task_set}) != len(self.task_set):
             raise ValueError("task IDs must be unique")
         return self
 
     @staticmethod
     def from_yaml_file(path: str | Path) -> Problem:
-        if not isinstance(path, Path):
-            path = Path(path)
-        data = yaml.safe_load(path.read_text())  # pyright: ignore[reportAny]
-        if data is None:
-            raise ValueError("input YAML file is empty")
-        if not isinstance(data, dict):
-            raise ValueError("input YAML file must contain a mapping at the root level")
+        data = cast(object, yaml.safe_load(Path(path).read_text()))
         return Problem.model_validate(data)
 
     def total_utilization(self):

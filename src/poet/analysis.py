@@ -35,7 +35,7 @@ class TaskAnalysisResults:
 
     @override
     def __str__(self) -> str:
-        exact_search_space = set((point for point in self.SS if point < self.L))
+        exact_search_space = {point for point in self.SS if point < self.L}
         return f"L: {self.L} | R: {self.R} | SS size: {len(self.SS)} | exact size: {len(exact_search_space)}"
 
 

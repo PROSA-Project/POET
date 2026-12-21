@@ -1,19 +1,10 @@
-import os
+from importlib.resources import files
 
 from ..model import Problem, Task
 
 TASK_SET_DECLARATION_FILE_NAME = "task_set"
 
-# ********** Template files **********
-
-TEMPLATES_MAIN_FOLDER = os.path.join(
-    (os.path.dirname(os.path.realpath(__file__))), "..", "..", "..", "templates"
-)
-TEMPLATES_CERTIFICATES_FOLDER = os.path.join(TEMPLATES_MAIN_FOLDER, "certificates")
-TEMPLATE_MAIN_FP_EDF = os.path.join(TEMPLATES_CERTIFICATES_FOLDER, "fp_edf.v")
-TEMPLATE_MAIN_NP_EDF = os.path.join(TEMPLATES_CERTIFICATES_FOLDER, "np_edf.v")
-TEMPLATE_MAIN_FP_FP = os.path.join(TEMPLATES_CERTIFICATES_FOLDER, "fp_fp.v")
-TEMPLATE_MAIN_NP_FP = os.path.join(TEMPLATES_CERTIFICATES_FOLDER, "np_fp.v")
+CERTIFICATE_TEMPLATES = files("poet.certificates").joinpath("templates")
 
 # ********** Standard wildcards names **********
 
@@ -57,28 +48,13 @@ WC_PROSA_PATH = "$PROSA_PATH$"
 # **********************************************
 
 
-def get_main_certificate(problem_instance: Problem):
-    """
-    Picks a template file, basing on the problem instance.
-    Returns the entire file as a string.
-    """
-    pm = problem_instance.preemption_model
-    sp = problem_instance.scheduling_policy
-
-    if pm.is_fp() and sp.is_fp():
-        template_file_path = TEMPLATE_MAIN_FP_FP
-    elif pm.is_fp() and sp.is_edf():
-        template_file_path = TEMPLATE_MAIN_FP_EDF
-    elif pm.is_np() and sp.is_fp():
-        template_file_path = TEMPLATE_MAIN_NP_FP
-    elif pm.is_np() and sp.is_edf():
-        template_file_path = TEMPLATE_MAIN_NP_EDF
-    else:
-        raise Exception(
-            f"Invalid scheduling policy: {problem_instance.scheduling_policy}"
-        )
-
-    return open(template_file_path, "r").read()
+def get_main_certificate(problem_instance: Problem) -> str:
+    """Load the proof template for this preemption model and scheduling policy."""
+    preemption = "fp" if problem_instance.preemption_model.is_fp() else "np"
+    policy = "fp" if problem_instance.scheduling_policy.is_fp() else "edf"
+    return CERTIFICATE_TEMPLATES.joinpath(f"{preemption}_{policy}.v").read_text(
+        encoding="utf-8"
+    )
 
 
 def get_task_declaration(problem_instance: Problem, t: Task):

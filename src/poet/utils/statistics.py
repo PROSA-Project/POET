@@ -27,21 +27,25 @@ class TaskStats(yaml.YAMLObject):
         self.search_space_size: int = len(results.SS)
 
         # Time stats
-        self.coq_time: float | None = None
-        self.coqchk_time: float | None = None
-        if stopwatch.has_time(f"{task.v_name()}_coq_time"):
-            self.coq_time = stopwatch.get_time(f"{task.v_name()}_coq_time")
-        if stopwatch.has_time(f"{task.vo_name()}_coqchk_time"):
-            self.coqchk_time = stopwatch.get_time(f"{task.vo_name()}_coqchk_time")
+        self.rocq_compile_time: float | None = None
+        self.rocq_check_time: float | None = None
+        if stopwatch.has_time(f"{task.v_name()}_rocq_compile_time"):
+            self.rocq_compile_time = stopwatch.get_time(
+                f"{task.v_name()}_rocq_compile_time"
+            )
+        if stopwatch.has_time(f"{task.vo_name()}_rocq_check_time"):
+            self.rocq_check_time = stopwatch.get_time(
+                f"{task.vo_name()}_rocq_check_time"
+            )
 
     @override
     def __str__(self) -> str:
         val = f"{self.name:<8} | R : {self.R} | L : {self.L} | SS: {self.search_space_size}"
 
-        if self.coq_time is not None:
-            val += f" | coq : {self.coq_time:2f}"
-        if self.coqchk_time is not None:
-            val += f" | coqchk : {self.coqchk_time:2f}"
+        if self.rocq_compile_time is not None:
+            val += f" | rocq compile : {self.rocq_compile_time:2f}"
+        if self.rocq_check_time is not None:
+            val += f" | rocq check : {self.rocq_check_time:2f}"
         val += "\n"
         return val
 
@@ -68,10 +72,12 @@ class Statistics(yaml.YAMLObject):
         self.total_utilization: float = utilization
         self.average_numerical_magnitude: float = avg_magnitude
         self.total_poet_time: float = stopwatch.get_time("total_poet_time")
-        self.total_coq_time: float = stopwatch.get_time("total_coq_time")
-        self.total_coqchk_time: float = (
-            stopwatch.get_time("total_coqchk_time")
-            if stopwatch.has_time("total_coqchk_time")
+        self.total_rocq_compile_time: float = stopwatch.get_time(
+            "total_rocq_compile_time"
+        )
+        self.total_rocq_check_time: float = (
+            stopwatch.get_time("total_rocq_check_time")
+            if stopwatch.has_time("total_rocq_check_time")
             else 0.0
         )
         self.total_time: float = stopwatch.get_time("total_time")
@@ -85,7 +91,7 @@ class Statistics(yaml.YAMLObject):
         try:
             with open(path, "w") as f:
                 _ = f.write(yaml.dump(self))
-        except Exception as e:
+        except (OSError, UnicodeError, yaml.YAMLError) as e:
             print(f"Error while saving stats file '{path}'")
             print(e)
 
@@ -94,7 +100,7 @@ class Statistics(yaml.YAMLObject):
         try:
             with open(path, "r") as f:
                 return cast(object, yaml.load(f.read(), Loader=yaml.Loader))
-        except Exception as e:
+        except (OSError, UnicodeError, yaml.YAMLError) as e:
             print(f"Error while loading stats file in '{path}'")
             print(e)
         return None
@@ -104,8 +110,8 @@ class Statistics(yaml.YAMLObject):
         other_time = (
             self.total_time
             - self.total_poet_time
-            - self.total_coq_time
-            - self.total_coqchk_time
+            - self.total_rocq_compile_time
+            - self.total_rocq_check_time
         )
         out = "\n####### PROBLEM INSTANCE STATS #######\n"
         out += f"Number of tasks   : {self.number_of_tasks}\n"
@@ -113,9 +119,9 @@ class Statistics(yaml.YAMLObject):
         out += f"Avg numerical mag : {self.average_numerical_magnitude:.0f}\n"
         out += "\n#######      TIME STATS       #######\n"
         out += f"Poet              : {self.total_poet_time:.2f} s\n"
-        out += f"coq               : {self.total_coq_time:.2f} s\n"
-        if self.total_coqchk_time:
-            out += f"coqchk            : {self.total_coqchk_time:.2f} s\n"
+        out += f"rocq compile      : {self.total_rocq_compile_time:.2f} s\n"
+        if self.total_rocq_check_time:
+            out += f"rocq check        : {self.total_rocq_check_time:.2f} s\n"
         out += f"Other             : {other_time:.2f} s\n"
         out += f"Total             : {self.total_time:.2f} s\n"
         out += "\n#######     TASKS STATS       #######\n"

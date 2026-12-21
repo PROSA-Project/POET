@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from poet.model import Problem
 
@@ -14,3 +15,11 @@ def test_loads_all_test_cases(subtests: pytest.Subtests) -> None:
     for path in test_files:
         with subtests.test(msg="YAML parser", path=path):
             assert Problem.from_yaml_file(path) is not None
+
+
+@pytest.mark.parametrize("contents", ["", "[]", "42"])
+def test_invalid_workload_root(tmp_path: Path, contents: str) -> None:
+    workload = tmp_path / "invalid.yaml"
+    _ = workload.write_text(contents)
+    with pytest.raises(ValidationError):
+        _ = Problem.from_yaml_file(workload)

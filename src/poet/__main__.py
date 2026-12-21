@@ -13,12 +13,10 @@ from joblib import Parallel, delayed
 from pydantic import ValidationError
 
 from poet.analysis import AnalysisResults, analyze_task_set
-from poet.certificates import coq_generator, templates
+from poet.certificates import rocq_generator, templates
 from poet.model import Problem, Task
 from poet.utils import statistics, timing
 
-DOCKERFILE_TEMPLATE_PATH = "templates/docker_certificates/Dockerfile"
-CERTIFICATE_CHECKER_PATH = "templates/docker_certificates/check_certificates.sh"
 PROJECT_FILE_NAME = "_CoqProject"
 GENERATED_FILE_TYPES = [
     ".sh",
@@ -32,7 +30,7 @@ GENERATED_FILE_TYPES = [
 
 
 @dataclass(frozen=True)
-class CoqCompileResult:
+class RocqCompileResult:
     success: bool
     task_to_verify: Task | None
     expected_v_files: list[str]
@@ -102,10 +100,10 @@ def run_poet() -> None:
         sys.exit(0)
 
     ######################################
-    # Coq compilation
+    # Rocq compilation
     ######################################
 
-    stopwatch.start_timer("total_coq_time")
+    stopwatch.start_timer("total_rocq_compile_time")
 
     compile_result = compile_certificates(
         problem_instance,
@@ -115,16 +113,16 @@ def run_poet() -> None:
         declaration_v_name,
     )
 
-    _ = stopwatch.pause_timer("total_coq_time")
+    _ = stopwatch.pause_timer("total_rocq_compile_time")
 
     ######################################
-    # Coqchk verification
+    # Rocq verification
     ######################################
 
-    coqchk_success = False
+    check_success = False
     if compile_result.success:
-        stopwatch.start_timer("total_coqchk_time")
-        coqchk_success = verify_certificates(
+        stopwatch.start_timer("total_rocq_check_time")
+        check_success = verify_certificates(
             problem_instance,
             certificates_path,
             compile_result.task_to_verify,
@@ -132,7 +130,7 @@ def run_poet() -> None:
             stopwatch,
         )
 
-        _ = stopwatch.pause_timer("total_coqchk_time")
+        _ = stopwatch.pause_timer("total_rocq_check_time")
         _ = stopwatch.pause_timer("total_time")
 
     ######################################
@@ -150,7 +148,7 @@ def run_poet() -> None:
         stats_folder,
         stats,
         compile_result.success,
-        compile_result.success and coqchk_success,
+        compile_result.success and check_success,
         opts,
     )
 
@@ -245,14 +243,14 @@ def generate_project_file(
     """Generate a _CoqProject file in the output folder.
 
     Lists all generated .v files so the whole folder can be easily compiled after running
-    `coq_makefile -f _CoqProject -o Makefile`.
+    `rocq makefile -f _CoqProject -o Makefile`.
     """
     lines = [
-        '-arg "-w -notation-overriden,-parsing,-projection-no-head-constant,-ambiguous-paths"',
+        '-arg "-w -notation-overridden,-parsing,-projection-no-head-constant,-ambiguous-paths"',
         "",
     ]
     if prosa_path is not None:
-        lines += [f"-R {prosa_path} prosa", ""]
+        lines += [f'-R "{prosa_path}" prosa', ""]
     lines += [f"./{name}" for name in v_file_names]
 
     with open(os.path.join(output_path, PROJECT_FILE_NAME), "w") as f:
@@ -268,7 +266,7 @@ def generate_certificates(
     external_declaration: str | None = None
     for task in problem_instance.task_set:
         results = analysis_results.results[task]
-        proof, proof_declaration = coq_generator.generate_proof(
+        proof, proof_declaration = rocq_generator.generate_proof(
             problem_instance,
             task,
             results,
@@ -297,20 +295,20 @@ def compile_certificates(
     opts: POETArgs,
     stopwatch: timing.Stopwatch,
     declaration_v_name: str,
-) -> CoqCompileResult:
+) -> RocqCompileResult:
     expected_v_files = [t.v_name() for t in problem_instance.task_set]
     if not opts.repeat_declaration:
         expected_v_files = [declaration_v_name] + expected_v_files
     v_files = [f.name for f in os.scandir(certificates_path) if f.name.endswith(".v")]
     assert sorted(expected_v_files) == sorted(v_files)
 
-    coq_results: list[float] = []
+    compile_times: list[float] = []
     task_to_verify: Task | None = None
     if not opts.repeat_declaration:  # declaration should be compiled first
         dec_time = compile_certificate(
             opts.prosa_path, certificates_path, declaration_v_name, False
         )
-        coq_results.append(dec_time)
+        compile_times.append(dec_time)
 
     if opts.verify_only_id is None:
         parallel_results = Parallel(n_jobs=opts.jobs)(
@@ -320,11 +318,11 @@ def compile_certificates(
             for v in expected_v_files
             if v != declaration_v_name
         )
-        coq_results.extend(parallel_results)
-        coq_success = all(r > 0 for r in coq_results)
+        compile_times.extend(parallel_results)
+        compile_success = all(r > 0 for r in compile_times)
 
-        for i in range(len(coq_results)):
-            stopwatch.set_time(f"{expected_v_files[i]}_coq_time", coq_results[i])
+        for name, elapsed in zip(expected_v_files, compile_times, strict=True):
+            stopwatch.set_time(f"{name}_rocq_compile_time", elapsed)
     else:
         task_to_verify_vec = [
             t for t in problem_instance.task_set if t.id == opts.verify_only_id
@@ -335,11 +333,11 @@ def compile_certificates(
         time = compile_certificate(
             opts.prosa_path, certificates_path, v, not opts.repeat_declaration
         )
-        coq_success = time > 0
-        stopwatch.set_time(f"{v}_coq_time", time)
+        compile_success = time > 0
+        stopwatch.set_time(f"{v}_rocq_compile_time", time)
 
-    return CoqCompileResult(
-        success=coq_success,
+    return RocqCompileResult(
+        success=compile_success,
         task_to_verify=task_to_verify,
         expected_v_files=expected_v_files,
         declaration_v_name=declaration_v_name,
@@ -364,7 +362,7 @@ def verify_certificates(
         ]
         assert sorted(expected_vo_files) == sorted(vo_files)
 
-        parallel_results = Parallel(n_jobs=opts.jobs)(
+        check_times = Parallel(n_jobs=opts.jobs)(
             delayed(verify_certificate)(
                 opts.prosa_path,
                 certificates_path,
@@ -373,12 +371,9 @@ def verify_certificates(
             )
             for vo in expected_vo_files
         )
-        coqchk_results = parallel_results
-        coqchk_success = all(r > 0 for r in coqchk_results)
-
-        for i in range(len(coqchk_results)):
-            stopwatch.set_time(f"{expected_vo_files[i]}_coqchk_time", coqchk_results[i])
-        return coqchk_success
+        for name, elapsed in zip(expected_vo_files, check_times, strict=True):
+            stopwatch.set_time(f"{name}_rocq_check_time", elapsed)
+        return all(elapsed > 0 for elapsed in check_times)
 
     assert task_to_verify is not None
     vo = task_to_verify.vo_name()
@@ -388,7 +383,7 @@ def verify_certificates(
         vo,
         opts.verify_without_dependencies,
     )
-    stopwatch.set_time(f"{vo}_coqchk_time", time)
+    stopwatch.set_time(f"{vo}_rocq_check_time", time)
     return time > 0
 
 
@@ -396,7 +391,7 @@ def finalize_run(
     certificates_path: str,
     stats_folder: str,
     stats: statistics.Statistics,
-    coq_success: bool,
+    compile_success: bool,
     success: bool,
     opts: POETArgs,
 ) -> None:
@@ -407,7 +402,7 @@ def finalize_run(
         print("Stats for: ", certificates_path)
         print(stats)
     else:
-        if coq_success:
+        if compile_success:
             print(f"ERROR: Could not verify certificates (path: {certificates_path})")
         else:
             print(f"ERROR: Could not compile certificates (path: {certificates_path})")
@@ -458,7 +453,7 @@ def parse_args() -> POETArgs:
         dest="generate_project_file",
         default=False,
         action="store_true",
-        help="Generate a _CoqProject file, for use with `coq_makefile -f _CoqProject -o Makefile`.",
+        help="Generate a _CoqProject file, for use with `rocq makefile -f _CoqProject -o Makefile`.",
     )
 
     _ = parser.add_argument(
@@ -584,9 +579,8 @@ def save_certificate(path: str, certificate: str) -> None:
     try:
         with open(path, "w") as f:
             _ = f.write(certificate)
-    except Exception as e:
-        print(f"Error while saving certificate to '{path}'")
-        print(e)
+    except (OSError, UnicodeError) as e:
+        raise SystemExit(f"Error while saving certificate to '{path}': {e}") from e
 
 
 def compile_certificate(
@@ -596,12 +590,13 @@ def compile_certificate(
     _external_dec: bool,
 ) -> float:
     stopwatch = timing.Stopwatch()
-    stopwatch.start_timer("coq_time")
+    stopwatch.start_timer("rocq_compile_time")
     print(f"Compiling {certificate}...")
     cmd = [
-        "coqc",
+        "rocq",
+        "compile",
         "-w",
-        "-notation-overriden,-parsing,-projection-no-head-constant",
+        "-notation-overridden,-parsing,-projection-no-head-constant",
         certificate,
     ]
     if prosa_path:
@@ -613,7 +608,7 @@ def compile_certificate(
         print(f"Compilation of {certificate} ended with return code {return_code}")
         sys.exit(return_code)
 
-    time = stopwatch.stop_timer("coq_time")
+    time = stopwatch.stop_timer("rocq_compile_time")
     return time if success else -1
 
 
@@ -624,9 +619,9 @@ def verify_certificate(
     verify_without_dependencies: bool,
 ) -> float:
     stopwatch = timing.Stopwatch()
-    stopwatch.start_timer("coqchk_time")
+    stopwatch.start_timer("rocq_check_time")
     print(f"Verifying {certificate}...")
-    cmd = ["coqchk", "-o", "-silent"]
+    cmd = ["rocq", "check", "-o", "-silent"]
     if prosa_path:
         cmd += ["-R", prosa_path, "prosa"]
     if verify_without_dependencies:
@@ -639,7 +634,7 @@ def verify_certificate(
         print(f"Verifying of {certificate} ended with return code {return_code}")
         sys.exit(return_code)
 
-    time = stopwatch.stop_timer("coqchk_time")
+    time = stopwatch.stop_timer("rocq_check_time")
     return time if success else -1
 
 

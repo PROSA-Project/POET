@@ -1,5 +1,5 @@
 """
-This module handles the generation of the Coq proof file.
+This module handles the generation of the Rocq proof file.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def generate_proof(
     proof = patch(proof, templates.WC_TASK_UNDER_ANALYSIS, tsk.name())
     proof = patch(proof, templates.WC_MAX_BUSY_INTERVAL, f"{results.L}%N")
     proof = patch(proof, templates.WC_RESPONSE_TIME_BOUND, f"{results.R}%N")
-    proof = patch(proof, templates.WC_SEARCH_SPACE, coq_list(results.SS))
+    proof = patch(proof, templates.WC_SEARCH_SPACE, rocq_list(results.SS))
     proof = patch(proof, templates.WC_SEARCH_SPACE_SIZE, len(results.SS))
     proof = patch(proof, templates.WC_F_SOLUTIONS, get_F_solutions(results.Fs))
 
@@ -76,11 +76,11 @@ def generate_proof(
 
 
 def get_F_solutions(Fs: Sequence[int]) -> str:
-    return f"Let Fs : seq N := {coq_list(Fs)}%N.\n"
+    return f"Let Fs : seq N := {rocq_list(Fs)}%N.\n"
 
 
 def task_set_declaration(problem_instance: Problem) -> str:
-    # Generates Coq records from the given task set.
+    # Generates Rocq records from the given task set.
     # Syntax: `Let tsk1 := {| task_id := 1; task_deadline := 3; ... |}.`
     def task_declaration(t: Task) -> str:
         task_dec = templates.get_task_declaration(problem_instance, t)
@@ -102,7 +102,7 @@ def task_set_declaration(problem_instance: Problem) -> str:
                 curve, templates.WC_CURVE_HORIZON, f"{t.arrival_curve.horizon}"
             )
             curve = patch(
-                curve, templates.WC_CURVE_STEPS, f"{coq_list(t.arrival_curve.steps)}"
+                curve, templates.WC_CURVE_STEPS, f"{rocq_list(t.arrival_curve.steps)}"
             )
             task_dec = patch(task_dec, templates.WC_TASK_ARRIVAL, curve)
         else:
@@ -113,14 +113,14 @@ def task_set_declaration(problem_instance: Problem) -> str:
     return "\n".join(task_declarations)
 
 
-def coq_list(items: Sequence[object]) -> str:
-    # Generates a Coq list declaration from the given list.
+def rocq_list(items: Sequence[object]) -> str:
+    # Generates a Rocq list declaration from the given list.
     # Syntax: `[:: el1; el2; ...]`.
     xs = "[:: " + "; ".join(map(str, items)) + "]"
     return xs
 
 
 def task_set_list(task_set: Sequence[Task]) -> str:
-    # Generates a Coq list from the given task set.
+    # Generates a Rocq list from the given task set.
     # Syntax: `[:: tsk1; tsk2; ...]`.
-    return coq_list([t.name() for t in task_set])
+    return rocq_list([t.name() for t in task_set])
