@@ -11,10 +11,10 @@ stages:
   - test
 
 .preferred-stable-version:
-  image: bbbrandenburg/prosa:0.6-mathcomp-2.4.0-rocq-9.0.0
+  image: bbbrandenburg/prosa:0.7-mathcomp-2.6.0-rocq-9.2.0
 
 .preferred-dev-version:
-  image: bbbrandenburg/mathcomp-for-prosa:2.5.0-rocq-prover-9.0.0-rocq-core-9.1.0
+  image: bbbrandenburg/mathcomp-for-prosa:2.6.0-rocq-prover-9.2.0-rocq-core-9.2.0
 
 ###################### Rules and Scripts ##################
 

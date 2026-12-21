@@ -2,7 +2,7 @@
 
 POET is the first implementation of a _foundational response-time analysis_. Both the tool and the approach are discussed in detail in an [ECRTS 2022 paper](https://drops.dagstuhl.de/opus/volltexte/2022/16336/pdf/LIPIcs-ECRTS-2022-19.pdf). 
 
-In short, given a YAML-encoded description of a workload comprised of sporadic or periodic real-time tasks to be scheduled on a uniprocessor, POET will first perform a response-time analysis and then generate a [Rocq proof](https://[coq.inria.fr](https://rocq-prover.org)) for each task that shows the computed response-time bound to be correct, i.e., a machine-checkable *certificate of correctness*. In other words, POET produces *proof-carrying response-time bounds* that can be verified independently of the (unverified) tool that computed them.
+Given a YAML description of a workload of sporadic or periodic real-time tasks on a uniprocessor, POET computes a response-time bound for each task. It then generates a [Rocq proof](https://rocq-prover.org/) that the bound is correct. These *proof-carrying response-time bounds* can be verified independently of the tool that computed them.
 
 There are two primary benefits to the foundational approach realized by POET:
 
@@ -28,7 +28,7 @@ POET requires two sets of dependencies:
 
 ### Python Dependencies
 
-POET has been tested with Python 3.14, but older versions down to 3.11 will likely work, too.
+POET requires Python 3.12 or later. This repository pins Python 3.14.0 for use with `uv`.
 
 Additionally, the following four Python packages are required:
 
@@ -41,73 +41,50 @@ The Python dependencies will be installed automatically by `uv` and do not have 
 
 ### Rocq Toolchain
 
-POET generates Rocq-based certificates using the [Prosa library](https://prosa.mpi-sws.org), which provides the underlying verified real-time scheduling theory. To check the generated certificates, a working Rocq toolchain and the Prosa library and its dependencies are hence required. 
+POET v0.4 uses [Prosa v0.7](https://prosa.mpi-sws.org/releases/v0.7/) and its refinements to compile and verify certificates. The tested toolchain uses Rocq 9.2.0, Mathematical Components 2.6.0, and OCaml 4.14.4.
 
-The recommended way to install the Rocq environment is via the OCaml Package Manager [`opam`](https://opam.ocaml.org), which is readily packaged for most Linux distributions and macOS (see [the `opam` installation instructions](https://opam.ocaml.org/doc/Install.html) for details).
+After [installing and initializing opam](https://opam.ocaml.org/doc/Install.html), create a switch and install the refinements package. It pulls in Prosa and the required dependencies.
 
-Assuming `opam` has been installed and initialized, a working Rocq environment suitable for POET can be set up as follows. 
-
-First, create a new `opam` "switch" (i.e., a new environment). 
-
-```
-opam switch create Prosa-v0.6 4.14.2
-```
-
-After the switch has been created, be sure to activate it in the current shell.
-
-```
-eval $(opam env --switch=Prosa-v0.6)
-```
-
-Next, make `opam` aware of the official repository of stable Rocq packages...
-
-```
+```sh
+opam switch create Prosa-v0.7 4.14.4
+eval "$(opam env --switch=Prosa-v0.7)"
 opam repo add rocq-released https://rocq-prover.org/opam/released
-```
-
-... and pull in the latest package list.
-
-```
 opam update
+opam install "rocq-prosa-refinements=0.7"
 ```
 
-Finally, simply install Prosa version 0.6 and its refinements package, which will pull in all necessary dependencies.
-
-```
-opam install rocq-prosa-refinements.0.6
-```
-
-The compilation and installation of all required packages will take some time.
+In a new shell, run `eval "$(opam env --switch=Prosa-v0.7)"` to activate the toolchain again.
 
 
 ## Usage
 
-POET supports a number of different command-line arguments and system models. POET command-line arguments affect (only) how POET operates. Conversely, everything relevant to the scheduling problem is specified (only) in the input file. 
+Run POET from the repository root with a YAML workload. For example, the following command analyzes the workload from the paper, generates certificates, and checks them with Rocq.
 
-A typical invocation of POET looks like this:
-
-```
-./poet -c -s path/to/my/workload.yaml
+```sh
+./poet -c -s examples/paper.yaml
 ```
 
-This has the following effects: 
+- By default, POET writes proofs to a `certificates/` folder next to the input file. Use `-o DIR` to choose another folder. POET creates it if needed.
+- The `-c` flag removes old certificates, build artifacts, and `_CoqProject` from the output folder before generation. Use a dedicated output folder since cleanup also removes other files with matching extensions, including `.v` and `.sh`.
+- The `-s` flag saves the statistics printed after verification to `stats.yaml` next to the input file or in the folder specified by `-o`.
+- The `-v` flag limits `rocq check` to the generated certificates. Omit it to check their dependencies as well.
 
-- POET will read the problem instance contained in `path/to/my/workload.yaml` and produces a  `certificates/` folder in the same directory. The files inside the folder are compiled using the Rocq toolchain found in the current `$PATH` (which should be installed with `opam` as described above).  
-- The `-c` flag removes old certificates, build artifacts, and `_CoqProject` from the output folder before generating new certificates. Use `-c -P` to regenerate `_CoqProject` for the current workload.
-- The `-s` flag causes POET to report some simple statistics on its runtime and the generated certificates.
+### Generating a Rocq project
 
-To create the certificates in a different location, pass the `-o` flag with the target directory. For example, 
+Use `-P` (`--project`) to write a `_CoqProject` file listing the generated proofs. Combine it with `-n` to defer compilation and verification. For example, to generate a project and compile it separately with Make, run
 
+```sh
+./poet -c -n -P -o /tmp/certificates examples/paper.yaml
+(cd /tmp/certificates && rocq makefile -f _CoqProject -o Makefile && make)
 ```
-./poet -c -v -s -o /tmp/certificates examples/paper.yaml
+
+If you have a locally compiled Prosa checkout with the refinements, pass its root with `-p` (`--prosa`). POET resolves relative paths from the directory where you invoke it and records the absolute path in `_CoqProject` when you use `-P`.
+
+```sh
+./poet -c -P -p "../Prosa checkout" examples/fp-edf.yaml
 ```
 
-will generate and compile the certificates in the folder `/tmp/certificates`. If the path does not exist, it is created.
-
-Notably, when specifying the `-v` flag, POET will invoke `coqchk` *only* on the generated certificates, but will not check the dependencies of the certificates. Omit this flag to check everything (recommended, but slower). 
-
-
-Run `./poet -h` to see all supported command-line arguments and flags.
+Run `./poet -h` to see all supported options.
 
 ## Input File Format
 
@@ -147,8 +124,9 @@ Each task is specified with the following keys:
 
 - `id`: a unique ID that identifies the task in the output.
 - `worst-case execution time`: The task's WCET, i.e., the maximum amount of processor service required to complete a single job.
-- `arrival curve` or `period`: the arrival model (only one should be given).
-    * `period`: specify the period of a periodic task, or the minimum inter-arrival time of a sporadic task.
+- Specify exactly one arrival model per task.
+    * `period` gives the period of a periodic task.
+    * `min interarrival` gives the minimum separation between successive releases of a sporadic task.
     * `arrival curve`: specify an arrival-curve prefix that describes the maximum number of activations in any interval. The arrival-curve prefix is specified by a tuple `(HORIZON, LIST-OF-STEPS)`. For example, in the above listing, task 1 is specified with a horizon of 220 and steps at 1 and 105. See the paper for details.
 - `deadline`: The relative deadline of the task.
 - `priority`: The fixed priority of the task (irrelevant under EDF). The interpretation is that a numerically higher value indicates higher priority (e.g., as it is the case with Linux's `SCHED_FIFO` scheduler).
@@ -158,9 +136,9 @@ It is expected that future work will extend the input format as needed to accomm
 
 ## Output
 
-A typical output of POET will look as follows. First, POET runs `coqc` on the input task set: 
+For `examples/paper.yaml`, POET compiles the task set and two task proofs with `rocq compile`.
 
-```
+```text
 Compiling task_set.v...
 Compiling tsk01.v...
 Closed under the global context
@@ -168,120 +146,40 @@ Compiling tsk02.v...
 Closed under the global context
 ```
 
-After `coqc` compiles all tasks, POET executes `coqchk` to validate the correctness of generates proof terms.  The expected output is the following:
+POET then runs `rocq check` on each compiled file. The following excerpt shows the first context summary with Rocq 9.2 and MathComp 2.6. The list of axioms is abbreviated.
 
-```
+```text
 Verifying task_set.vo...
 
 CONTEXT SUMMARY
 ===============
 
 * Theory: Set is predicative
-  
+
 * Theory: Rewrite rules are not allowed
-  
+
 * Axioms:
-    mathcomp.ssreflect.finset.set1.unlock
     mathcomp.algebra.mxalgebra.diffmx.body
     Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.land_spec
-    mathcomp.ssreflect.fintype.enum_rank_in.unlock
+    mathcomp.finite_group.perm.perm.body
     Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.lor_spec
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.odd_bitwise
-    Corelib.ssr.ssrunder.Under_rel.Under_rel_from_rel
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_bitwise_2
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_bitwise_1
-    mathcomp.ssreflect.finset.finset.body
-    mathcomp.algebra.mxalgebra.capmx.body
-    mathcomp.ssreflect.finset.pred_of_set.unlock
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_odd_0
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_neg_r
-    mathcomp.fingroup.perm.perm.body
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.shiftl_spec_high
-    mathcomp.ssreflect.fintype.FiniteNES.Finite.enum.unlock
-    mathcomp.ssreflect.finfun.finfun.unlock
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.shiftl_spec_low
-    mathcomp.algebra.mxalgebra.addsmx.body
-    mathcomp.algebra.mxalgebra.mxrank.body
-    mathcomp.ssreflect.finset.imset.unlock
-    mathcomp.fingroup.fingroup.generated.body
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.shiftr_spec
-    mathcomp.algebra.matrix.matrix_of_fun.unlock
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_odd_succ
-    mathcomp.ssreflect.finset.set1.body
-    mathcomp.algebra.mxalgebra.Gaussian_elimination.unlock
-    Corelib.ssr.ssrunder.Under_rel.over_rel
-    mathcomp.ssreflect.fintype.enum_rank_in.body
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.div2_double
-    mathcomp.algebra.mxalgebra.genmx.unlock
-    mathcomp.ssreflect.finset.imset2.unlock
-    mathcomp.algebra.mxalgebra.submx.unlock
-    mathcomp.ssreflect.finset.pred_of_set.body
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.ldiff_spec
-    Corelib.ssr.ssrunder.Under_rel.over_rel_done
-    mathcomp.ssreflect.fintype.FiniteNES.Finite.enum.body
-    mathcomp.ssreflect.finfun.finfun.body
-    Corelib.ssr.ssrunder.Under_rel.Under_rel
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_even_succ
+    mathcomp.boot.fintype.FiniteNES.Finite.enum.unlock
+    ...
     Stdlib.Logic.ProofIrrelevance.proof_irrelevance
-    mathcomp.ssreflect.finset.imset.body
-    mathcomp.algebra.matrix.matrix_of_fun.body
-    mathcomp.ssreflect.tuple.FinTuple.enumP
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.div2_succ_double
-    mathcomp.ssreflect.tuple.FinTuple.enum
-    Corelib.ssr.ssrunder.Under_rel.Under_relE
-    mathcomp.ssreflect.tuple.FinTuple.size_enum
-    mathcomp.algebra.mxalgebra.Gaussian_elimination.body
-    mathcomp.ssreflect.fintype.subset.unlock
-    mathcomp.fingroup.perm.porbit.unlock
-    mathcomp.algebra.mxalgebra.genmx.body
-    mathcomp.fingroup.perm.fun_of_perm.unlock
-    mathcomp.ssreflect.finset.imset2.body
-    mathcomp.ssreflect.fintype.card.unlock
-    mathcomp.algebra.mxalgebra.submx.body
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.testbit_even_0
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.div2_bitwise
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.div2_spec
-    mathcomp.ssreflect.bigop.bigop.unlock
-    mathcomp.algebra.mxalgebra.diffmx.unlock
-    Corelib.ssr.ssrunder.Under_rel.under_rel_done
-    Stdlib.Arith.PeanoNat.Nat.PrivateImplementsBitwiseSpec.lxor_spec
-    mathcomp.ssreflect.finset.finset.unlock
-    mathcomp.algebra.mxalgebra.capmx.unlock
-    mathcomp.fingroup.perm.perm.unlock
-    mathcomp.ssreflect.fintype.subset.body
-    mathcomp.fingroup.perm.porbit.body
-    mathcomp.fingroup.perm.fun_of_perm.body
-    mathcomp.ssreflect.fintype.card.body
-    mathcomp.algebra.mxalgebra.addsmx.unlock
-    mathcomp.algebra.mxalgebra.mxrank.unlock
-    mathcomp.fingroup.fingroup.generated.unlock
-    Corelib.ssr.ssrunder.Under_rel.Over_rel
-    mathcomp.ssreflect.bigop.bigop.body
-  
+    ...
+
 * Constants/Inductives relying on type-in-type: <none>
-  
+
 * Constants/Inductives relying on unsafe (co)fixpoints: <none>
-  
+
 * Inductives whose positivity is assumed: <none>
-
 ```
 
-The above output is repeated for each task (omitted here).
+The entries starting with `mathcomp.*`, `Corelib.*`, and `Stdlib.*` come from Mathematical Components and the Rocq libraries. Many describe [module interfaces](https://github.com/rocq-prover/rocq/wiki/ModuleSystemTutorial). CoqEAL uses the proof irrelevance axiom `Stdlib.Logic.ProofIrrelevance.proof_irrelevance`. The full summaries for this example list no axioms from Prosa or the generated certificates.
 
-Note that, in the output above, there are no references to admit or admitted proofs, but only to `Axioms`. There are two important points to note:
+Finally, POET prints the workload characteristics, runtime, and per-task results. For each task, `R` is the response-time bound, `L` is the busy-window length bound, and `SS` counts the search points. The `rocq compile` and `rocq check` columns give the compilation and verification times in seconds. Timings vary by machine.
 
-1. The "axioms" starting with `mathcomp.*`, `Corelib.*`, and `Stdlib.*` are part of the Mathematical Components and Rocq standard libraries. Most of these are not axioms in the usual sense, but interfaces of Module Types, a Rocq facility for generating generic modules (see [this tutorial](https://github.com/rocq-prover/rocq/wiki/ModuleSystemTutorial) for an introduction). The one notable exception is `Stdlib.Logic.ProofIrrelevance.proof_irrelevance`, which is truly an axiom used by CoqEAL. 
-
-2. Most importantly, there are no entries starting with `prosa.*` (the logical base directory of Prosa and POET), which implies that there are no axioms or admitted proofs in the generated files.
-
-Finally, POET produces some statistics on its runtime and the generated certificates. It includes: 
-
-1. A short summary of the task set'ss characteristics, like the number of tasks and their utilization.
-2. The time spent on Python computation (`poet`), `coqc` computation (`coq`), and `coqchk` computation (`coqchk`).
-3. Individual stats for each task in the task set. Here, `R` denotes the response time of the task, `L` is an upper bound on the busy-window length, `SS` is the number of points in the search space, and `coq` and `coqchk` measure time spent by `coqc` and `coqchk` respectively compiling and verifying the task's certificate.
-
-
-```
+```text
 ####### PROBLEM INSTANCE STATS #######
 Number of tasks   : 2
 Task set util.    : 0.79
@@ -289,14 +187,14 @@ Avg numerical mag : 85
 
 #######      TIME STATS       #######
 Poet              : 0.00 s
-coq               : 7.28 s
-coqchk            : 4.89 s
+rocq compile      : 10.14 s
+rocq check        : 5.33 s
 Other             : 0.00 s
-Total             : 12.17 s
+Total             : 15.47 s
 
 #######     TASKS STATS       #######
-tsk01    | R : 50 | L : 50 | SS: 2 | coq : 2.304908 | coqchk : 1.586764
-tsk02    | R : 60 | L : 80 | SS: 3 | coq : 2.302432 | coqchk : 1.597552
+tsk01    | R : 50 | L : 50 | SS: 2 | rocq compile : 4.018931 | rocq check : 1.698581
+tsk02    | R : 60 | L : 80 | SS: 3 | rocq compile : 3.778764 | rocq check : 1.738707
 ```
 
 Please refer to the paper for an intuitive explanation of how to interpret the generated certificates.
